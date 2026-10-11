@@ -23,8 +23,9 @@ export class AuthService {
 
   async login({ email, password }) {
     const user = await this.userRepository.findByEmail(normalizedEmail(email));
-    if (!user?.passwordHash || !(await verifyPassword(typeof password === 'string' ? password : '', user.passwordHash))) {
-      throw Object.assign(new Error('E-mail ou senha incorretos.'), { statusCode: 401 });
+    if (!user) throw Object.assign(new Error('Este e-mail não está cadastrado.'), { statusCode: 404 });
+    if (!user.passwordHash || !(await verifyPassword(typeof password === 'string' ? password : '', user.passwordHash))) {
+      throw Object.assign(new Error('Senha incorreta.'), { statusCode: 401 });
     }
     return this.session(user);
   }
