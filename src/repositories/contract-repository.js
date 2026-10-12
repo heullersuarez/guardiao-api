@@ -15,12 +15,19 @@ export class ContractRepository {
         court_number text,
         notes text,
         total bigint NOT NULL CHECK (total > 0),
+        received_amount bigint NOT NULL DEFAULT 0 CHECK (received_amount >= 0 AND received_amount <= total),
+        received_at date,
         created date NOT NULL,
         archived boolean NOT NULL DEFAULT false,
         position integer NOT NULL,
         updated_at timestamptz NOT NULL DEFAULT now()
       )
     `);
+    await this.database.query(`
+      ALTER TABLE contracts
+      ADD COLUMN IF NOT EXISTS received_amount bigint NOT NULL DEFAULT 0 CHECK (received_amount >= 0 AND received_amount <= total)
+    `);
+    await this.database.query('ALTER TABLE contracts ADD COLUMN IF NOT EXISTS received_at date');
     await this.database.query(`
       CREATE TABLE IF NOT EXISTS contract_installments (
         contract_id text NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
@@ -46,7 +53,7 @@ export class ContractRepository {
       await client.query('BEGIN');
       await client.query(`
         INSERT INTO contracts (
-          id, title, client, court_number, notes, total, created, archived, position
+          id, title, client, court_number, notes, total, received_amount, received_at, created, archived, position
         )
         SELECT
           id,
@@ -55,6 +62,8 @@ export class ContractRepository {
           NULLIF(data->>'courtNumber', ''),
           NULLIF(data->>'notes', ''),
           (data->>'total')::bigint,
+          COALESCE(NULLIF(data->>'receivedAmount', '')::bigint, 0),
+          NULLIF(data->>'receivedAt', '')::date,
           COALESCE(NULLIF(data->>'created', '')::date, CURRENT_DATE),
           COALESCE((data->>'archived')::boolean, false),
           position
@@ -105,6 +114,8 @@ export class ContractRepository {
         court_number AS "courtNumber",
         notes,
         total,
+        received_amount AS "receivedAmount",
+        to_char(received_at, 'YYYY-MM-DD') AS "receivedAt",
         to_char(created, 'YYYY-MM-DD') AS created,
         archived
       FROM contracts
@@ -145,11 +156,11 @@ export class ContractRepository {
       if (contracts.length > 0) {
         await client.query(`
           INSERT INTO contracts (
-            id, title, client, court_number, notes, total, created, archived, position, user_id
+            id, title, client, court_number, notes, total, received_amount, received_at, created, archived, position, user_id
           )
           SELECT * FROM unnest(
             $1::text[], $2::text[], $3::text[], $4::text[], $5::text[],
-            $6::bigint[], $7::date[], $8::boolean[], $9::integer[], $10::uuid[]
+            $6::bigint[], $7::bigint[], $8::date[], $9::date[], $10::boolean[], $11::integer[], $12::uuid[]
           )
         `, [
           contracts.map((contract) => contract.id),
@@ -158,6 +169,8 @@ export class ContractRepository {
           contracts.map((contract) => contract.courtNumber ?? null),
           contracts.map((contract) => contract.notes ?? null),
           contracts.map((contract) => contract.total),
+          contracts.map((contract) => contract.receivedAmount ?? 0),
+          contracts.map((contract) => contract.receivedAt ?? null),
           contracts.map((contract) => contract.created),
           contracts.map((contract) => contract.archived ?? false),
           contracts.map((_, position) => position),
