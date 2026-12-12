@@ -336,6 +336,10 @@ Guardião API was developed as part of the Guardião platform, addressing the ne
 
 The project demonstrates practical backend engineering concepts, including layered architecture, REST API development, relational database design, authentication, data persistence and integration with external services.
 
+## Related Repositories
+
+- **Frontend Application:** [Guardião](https://github.com/heullersuarez/guardiao) — client application that provides the interface for managing legal contracts, instalments and financial records through this API.
+
 ## Author
 
 **Heuller Soares**
